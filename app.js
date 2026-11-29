@@ -17,7 +17,7 @@ app.get("/calculate", (req, res) => {
     if(isNaN(first) || isNaN(second)){
         throw new Error ({message: "Pls provide valid number"})
     }
-    const result = first - second;
+    const result = first + second;
     res.status(200).json({message: result})
   } catch (error) {
     res.status(400).json({ status: "Unable to estabilish connection" });

@@ -1,31 +1,72 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
-
+# Display name shown in the GitHub "Actions" tab
 name: Node.js CI
 
+# TRIGGER: Run this pipeline whenever code is pushed to or pull-requested into "main"
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
 
+# JOBS: Independent virtual machines that execute your tasks
 jobs:
+  # JOB 1: Automated Testing (Continuous Integration)
   build:
+    runs-on: ubuntu-latest # Spin up a fresh Ubuntu Linux VM
 
-    runs-on: ubuntu-latest
-
+    # Run the test suite across multiple Node.js versions in parallel
     strategy:
       matrix:
         node-version: [18.x, 20.x, 22.x]
-        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
     steps:
-    - uses: actions/checkout@v4
-    - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ matrix.node-version }}
-        cache: 'npm'
-    - run: npm ci
-    - run: npm run build --if-present
-    - run: npm test
+      # 1. Clone your GitHub repository onto the blank Ubuntu VM
+      - uses: actions/checkout@v4
+
+      # 2. Install the specific Node.js version and cache npm packages for faster future runs
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      # 3. Clean-install exact dependency versions from package-lock.json
+      - run: npm ci
+
+      # 4. Run build script if defined in package.json (skipped safely if absent)
+      - run: npm run build --if-present
+
+      # 5. Execute Jest + Supertest suite (exits with code 1 and halts pipeline if any test fails)
+      - run: npm test
+
+  # JOB 2: Container Packaging & Registry Upload
+  build-and-push-image:
+    runs-on: ubuntu-latest # Spins up a separate fresh Ubuntu VM
+    needs: build           # GATEKEEPER: Do not run unless Job 1 ("build") passes completely
+
+    # Grant this job write access to GitHub Packages (ghcr.io)
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # 1. Clone repo again because this job runs on its own isolated VM
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      # 2. Authenticate Docker CLI with GitHub Container Registry using an auto-generated token
+      - name: Log in to the Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 3. Build the Dockerfile in root (".") and push the image to ghcr.io
+      - name: Build and Push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          # Docker image names/tags must always be lowercase
+          tags: ghcr.io/monis-dev/github-action-guide:latest

@@ -70,3 +70,22 @@ jobs:
           push: true
           # Docker image names/tags must always be lowercase
           tags: ghcr.io/monis-dev/github-action-guide:latest
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push-image
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Deploy container to EC2 via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          # Everything inside "script: |" executes remotely ON your AWS EC2 server
+          script: |
+            docker pull ghcr.io/monis-dev/github-action-guide:latest
+            docker stop my-api || true
+            docker rm my-api || true
+            docker run -d -p 3000:3000 --restart unless-stopped --name my-api ghcr.io/monis-dev/github-action-guide:latest

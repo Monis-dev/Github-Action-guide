@@ -6,7 +6,7 @@ describe("API Endpoint", () => {
   test("Test 1", async () => {
     const res = await request(app).get("/health");
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ status: "Ok" });
+    expect(res.body).toEqual({ status: "OK-Automated Deploy Works" });
   });
   test("Test 2", async () => {
     const res = await request(app).get("/calculate?a=5&b=7");

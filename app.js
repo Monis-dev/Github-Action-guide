@@ -3,7 +3,7 @@ import express from "express";
 const app = express();
 
 app.get("/health", (req, res) => {
-  res.status(200).json({ status: "Ok" });
+  res.status(200).json({ status: "OK-Automated Deploy Works" });
 });
 
 app.get("/calculate", (req, res) => {
